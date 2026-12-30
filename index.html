@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FrameBudget — AI Video GPU Planner</title>
+<meta name="description" content="Estimate AI video generation time, cloud GPU fees, download costs and idle storage break-even. Runs locally, no account needed.">
+<style>:root{color-scheme:dark;--bg:#10141b;--card:#1a202a;--line:#303846;--text:#f7f8fb;--muted:#aeb7c7;--lime:#e0fd70;--cyan:#7bd9e9;font:16px/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% 0%,#283944 0%,var(--bg) 52%);color:var(--text)}.wrap{max-width:1190px;padding:0 24px;margin:auto}header{border-bottom:1px solid var(--line)}header .wrap{height:72px;display:flex;align-items:center;justify-content:space-between;gap:12px}.mark{font-weight:850;letter-spacing:.13em;font-size:14px}.mark span{color:var(--lime)}.pill{font-size:11px;letter-spacing:.1em;padding:7px 12px;border:1px solid #58644a;border-radius:999px;color:var(--lime)}.intro{max-width:740px;padding:43px 0 35px}.eyebrow{font-size:11px;letter-spacing:.17em;font-weight:800;color:var(--lime);margin:0 0 12px}h1{font-size:clamp(42px,7vw,76px);line-height:1.03;letter-spacing:-.055em;margin:0 0 19px}h1 em{font-weight:350;color:var(--lime);font-style:normal}p{color:var(--muted)}.intro>p:not(.eyebrow){max-width:630px;font-size:18px}.note{padding:11px 15px;border-left:3px solid var(--cyan);background:#1b2630;color:#d6e8ee;font-size:13px}.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:20px}.panel{border:1px solid var(--line);background:var(--card);border-radius:18px;padding:26px;box-shadow:0 8px 40px #0002}.results{display:grid;gap:15px;align-content:start}h2{font-size:16px;font-weight:750;margin:0 0 17px}form h2:not(:first-child){margin-top:26px;padding-top:22px;border-top:1px solid var(--line)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}label.field{font-size:13px;color:var(--muted);display:grid;gap:6px}.field input,.field select{width:100%;min-width:0;min-height:43px;border:1px solid #455062;border-radius:9px;color:var(--text);background:#111720;padding:8px 11px;font:inherit;font-size:16px}.field input:focus,.field select:focus{outline:2px solid var(--cyan);outline-offset:1px}.hint,small{font-size:12px;color:var(--muted)}.hero{background:linear-gradient(135deg,#263333,#1b2330);border-color:#445747}.hero>strong{display:block;font-size:clamp(39px,6vw,65px);line-height:1.13;color:var(--lime);letter-spacing:-.06em}.hero>p:not(.eyebrow){font-size:13px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:16px;gap:8px}.metrics span{display:block;color:var(--muted);font-size:11px}.metrics b{font-size:18px}.row{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:14px}.row span{color:var(--muted)}.bar{height:10px;display:flex;overflow:hidden;border-radius:8px;margin-top:10px;background:#384352}.bar span{height:100%}.headline{display:block;font-size:24px;color:var(--cyan);letter-spacing:-.03em}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}button,.import{font:inherit;font-weight:700;background:var(--lime);color:#111a0e;border:0;border-radius:9px;padding:10px 15px;cursor:pointer;text-align:center;font-size:13px}button.secondary,.import{background:#2c3644;color:var(--text);border:1px solid #465466}.import input{display:none}#error{color:#ff9e9e}.comparison{margin-top:15px;font-size:14px}.comparison .row{border-top:1px solid var(--line)}footer{margin:26px 0;padding:20px 0;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+@media(max-width:760px){.wrap{padding:0 15px}.layout{grid-template-columns:1fr}.panel{padding:20px}.intro{padding-top:28px}.intro>p:not(.eyebrow){font-size:16px}.metrics b{font-size:16px}.pill{font-size:9px}.mark{font-size:12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="mark">FB<span> / </span>FRAMEBUDGET</div><span class="pill">OPEN SOURCE · v1.0.1</span></div></header>
+<main class="wrap">
+<section class="intro"><p class="eyebrow">A PRACTICAL TOOL FOR AI VIDEO CREATORS</p><h1>Make the shot.<br><em>Know the cost.</em></h1><p>Plan a film from short generated clips, estimate GPU time and bandwidth, and decide whether keeping model weights cached is worth it.</p><div class="note">Your inputs stay in this browser. Estimates are not live provider quotes or guaranteed render times.</div></section>
+<div class="layout">
+<form id="inputs" class="panel">
+<h2>01 · Production</h2><div class="fields" id="production"></div>
+<h2>02 · GPU & model</h2><div class="fields" id="hardware"></div>
+<h2>03 · Storage & currency</h2><div class="fields" id="storage"></div>
+<p class="hint">Enter all charges in USD; adjust the display currency multiplier yourself. GPU hourly rate excludes disk charges; set separate storage to zero if the quote includes disk. Startup excludes download time. Storage rate is the entire disk per worker.</p>
+<div class="actions"><button type="reset" class="secondary">Reset example</button><button type="button" id="export">Export plan</button><label class="import">Import plan<input id="import" type="file" accept="application/json,.json"></label></div>
+<p id="error" role="alert"></p>
+</form>
+<section class="results" aria-live="polite">
+<div class="hero panel"><p class="eyebrow">ESTIMATED FIRST RUN</p><strong id="total">—</strong><p id="subtitle">Includes cold setup + compute + active disk + download transfer</p><div class="metrics"><div><span>Wall-clock time</span><b id="time">—</b></div><div><span>Clip attempts</span><b id="attempts">—</b></div><div><span>Cached run</span><b id="warm">—</b></div></div></div>
+<div class="panel"><h2>Cost breakdown</h2><div id="breakdown"></div><div class="bar" id="bar"></div><p id="unit" class="hint"></p></div>
+<div class="panel"><h2>Keep the cache?</h2><strong class="headline" id="decision">—</strong><p id="storageResult"></p><p id="breakEven"></p><small>Break-even compares re-downloading model weights against idle disk costs only. It assumes the same machine/rates remain available and ignores the value of time.</small></div>
+<div class="panel"><h2>Compare your options</h2><p class="hint">Enter another offer's compute-only rate and measured render speed; model settings stay the same.</p><div class="fields" id="alternate"></div><div class="comparison" id="comparison"></div></div>
+</section></div>
+<footer>FrameBudget · No external requests, no accounts, no tracking. The project is MIT-licensed; review the calculation assumptions before using a real rental.</footer>
+</main><script>
+// All rates use USD (or another common base currency), converted only at display.
+const defaults = Object.freeze({
+  duration: 60, clip: 10, secondsPerClip: 50, retryPct: 15,
+  parallel: 1, hourly: 1.2, startupMinutes: 13,
+  modelGB: 69, downloadMbps: 720, overheadPct: 20,
+  bandwidthPerTB: 4, diskGB: 85, storageHourly: 0.024,
+  idleDays: 2, fx: 95, currency: 'INR'
+});
+const fields = Object.keys(defaults).filter(k => k !== 'currency');
+function validate(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Plan must be an object");
+  const p = {...defaults};
+  for (const key of Object.keys(defaults)) if (Object.hasOwn(raw,key)) p[key] = raw[key];
+  for (const k of fields) {
+    if (typeof p[k] !== 'number' || !Number.isFinite(p[k]) || p[k] < 0) throw new Error(k + ' must be a finite non-negative number');
+  }
+  for (const k of ['duration','clip','secondsPerClip','parallel','downloadMbps','fx']) {
+    if (p[k] <= 0) throw new Error(k + ' must be greater than zero');
+  }
+  if (!Number.isSafeInteger(p.parallel) || p.parallel > 1000) throw new Error('Parallel GPUs must be a whole number (1–1000)');
+  if (p.retryPct > 1000 || p.overheadPct > 1000) throw new Error('Percentage must not exceed 1000');
+  if (typeof p.currency !== 'string' || !/^[A-Z]{3}$/.test(p.currency)) throw new Error('Currency must be a 3-letter code');
+  if (p.duration / p.clip > 1000000) throw new Error('Plan exceeds one million clips');
+  if (fields.some(k => p[k] > 1e12)) throw new Error('Input exceeds supported numerical range');
+  if (p.diskGB < p.modelGB) throw new Error('Disk must fit the model download');
+  return p;
+}
+function estimate(raw) {
+  const p = validate(raw);
+  const clips = Math.ceil(p.duration / p.clip);
+  const attempts = clips + Math.ceil(clips * p.retryPct / 100);
+  const active = Math.min(p.parallel, attempts);
+  const batches = Math.ceil(attempts / active);
+  const downloadSeconds = p.modelGB * 8000 / p.downloadMbps * (1 + p.overheadPct / 100);
+  // Startup time is an estimate in addition to downloading. Set it to zero if included.
+  const coldSeconds = p.startupMinutes * 60 + downloadSeconds;
+  const renderSeconds = batches * p.secondsPerClip;
+  // Conservative bill: all active workers remain rented through the slowest batch.
+  const coldGpuHours = (coldSeconds + renderSeconds) / 3600 * active;
+  const warmGpuHours = (p.startupMinutes * 60 + renderSeconds) / 3600 * active;
+  const downloadCost = p.modelGB * active / 1000 * p.bandwidthPerTB;
+  const coldCompute = coldGpuHours * p.hourly;
+  const warmCompute = warmGpuHours * p.hourly;
+  const coldStorage = coldGpuHours * p.storageHourly;
+  const warmStorage = warmGpuHours * p.storageHourly;
+  const idleStorage = p.idleDays * 24 * p.storageHourly * active;
+  const redownloadCost = Math.max(0, coldCompute + coldStorage + downloadCost - warmCompute - warmStorage);
+  const breakEvenHours = p.storageHourly > 0 ? redownloadCost / (p.storageHourly * active) : null;
+  const coldTotal = coldCompute + coldStorage + downloadCost;
+  const warmTotal = warmCompute + warmStorage;
+  return { clips, attempts, active, batches, downloadSeconds, coldSeconds, renderSeconds, coldGpuHours, warmGpuHours,
+    coldCompute, coldStorage, downloadCost, idleStorage, warmCompute, warmStorage, coldTotal,
+    warmTotal, breakEvenHours, keepAdvantage: redownloadCost - idleStorage,
+    totalWithIdle: coldTotal + idleStorage, costPerOutputMinute: coldTotal / (p.duration / 60) };
+}
+function compare(raw, offers) {
+  if (!Array.isArray(offers) || !offers.length) throw new Error('At least one offer is required');
+  return offers.map(offer => {
+    const {name, ...override} = offer;
+    if (typeof name !== 'string' || !name.trim()) throw new Error('Offer name is required');
+    const result = estimate({...raw, ...override});
+    return {name, ...result};
+  }).sort((a,b) => a.coldTotal - b.coldTotal);
+}
+
+const $=id=>document.getElementById(id);
+const groups = {
+  production: [['duration','Final duration (sec)',1],['clip','Output clip length (sec)',.1],['secondsPerClip','Measured render time / clip (sec)',.1],['retryPct','Extra attempts (%)',1],['parallel','GPUs in parallel',1]],
+  hardware:[['hourly','Compute rate / GPU / hour (USD)',.001],['startupMinutes','Startup + load (min)',.1],['modelGB','Model weights (GB)',.1],['downloadMbps','Download speed (Mbps)',1],['overheadPct','Download overhead (%)',1],['bandwidthPerTB','Transfer fee / TB (USD)',.01],['diskGB','Allocated disk (GB)',1]],
+  storage:[['storageHourly','Disk fee / GPU / hour (USD)',.001],['idleDays','Keep stopped for (days)',.1],['fx','USD → display currency multiplier',.01]]
+};
+for(const [group,fields] of Object.entries(groups)) {
+  for (const [id,label,step] of fields) {
+    const el=document.createElement('label');el.className='field';
+    el.textContent=label;
+    const input=document.createElement('input');Object.assign(input,{id,type:'number',min:0,step,value:String(defaults[id]),defaultValue:String(defaults[id])});el.append(input);$(group).append(el);
+  }
+}
+const cur=document.createElement('label');cur.className='field';cur.textContent='Display currency';
+const select=document.createElement('select');select.id='currency';for(const code of ['INR','USD','EUR','GBP','JPY','CAD','AUD','BRL','IDR']){const opt=document.createElement('option');opt.value=code;opt.textContent=code;select.append(opt)}cur.append(select);$('storage').append(cur);
+for(const [id,label,value] of [['altHourly','Alternative rate/hour (USD)',.8],['altSeconds','Alternative render sec/clip',95]]){const el=document.createElement('label');el.className='field';el.textContent=label;const i=document.createElement('input');Object.assign(i,{id,type:'number',min:0,step:.01,value:String(value)});el.append(i);$('alternate').append(el)}
+const read=()=>Object.fromEntries(Object.keys(defaults).map(k=>[k,k==='currency'?$(k).value:$(k).valueAsNumber]));
+function formatMoney(v,p){return new Intl.NumberFormat('en',{style:'currency',currency:p.currency,maximumFractionDigits:2}).format(v*p.fx)}
+function fmtTime(s){if(s<60)return Math.round(s)+'s';const min=Math.ceil(s/60);return min>=60?Math.floor(min/60)+'h '+min%60+'m':min+'m'}
+function row(label,value){const d=document.createElement('div');d.className='row';const l=document.createElement('span');l.textContent=label;const r=document.createElement('b');r.textContent=value;d.append(l,r);return d}
+function update(){
+  try {
+    const p=validate(read()), r=estimate(p), money=v=>formatMoney(v,p);$('error').textContent='';
+    $('total').textContent=money(r.coldTotal);$('time').textContent=fmtTime(r.coldSeconds+r.renderSeconds);$('attempts').textContent=r.attempts+' / '+r.clips;$('warm').textContent=money(r.warmTotal);
+    const categories=[['Compute',r.coldCompute,'#e0fd70'],['Active disk',r.coldStorage,'#7bd9e9'],['Download transfer',r.downloadCost,'#bdabf5']];
+    $('breakdown').replaceChildren(...categories.map(([l,v])=>row(l,money(v))));$('bar').replaceChildren(...categories.map(([l,v,c])=>{const s=document.createElement('span');s.style.width=(r.coldTotal?v/r.coldTotal*100:0)+'%';s.style.background=c;s.title=l;return s}));
+    $('unit').textContent=money(r.costPerOutputMinute)+' per finished minute · '+fmtTime(r.downloadSeconds)+' model download · '+r.active+' worker(s)';
+    $('decision').textContent=r.keepAdvantage>0?'Keep cached (cost only)':r.keepAdvantage<0?'Re-download is cheaper':'Equal estimated cost';
+    $('storageResult').textContent='Idle storage: '+money(r.idleStorage)+' for '+p.idleDays+' days. Cold vs cached savings: '+money(Math.max(0,r.coldTotal-r.warmTotal))+'.';
+    $('breakEven').textContent=r.breakEvenHours===null?'No idle storage charge entered.':'Break-even: '+r.breakEvenHours.toFixed(1)+' hours ('+(r.breakEvenHours/24).toFixed(2)+' days).';
+    try {const offers=compare(p,[{name:'Current offer'},{name:'Alternative offer',hourly:$('altHourly').valueAsNumber,secondsPerClip:$('altSeconds').valueAsNumber}]);$('comparison').replaceChildren(...offers.map(o=>row(o.name,money(o.coldTotal)+' · '+fmtTime(o.coldSeconds+o.renderSeconds))));}catch(e){$('comparison').textContent=e.message}
+    try{localStorage.setItem('framebudget.v1',JSON.stringify(p))}catch{}
+  }catch(e){$('error').textContent=e.message;for(const id of ['total','time','attempts','warm','decision'])$(id).textContent='—';for(const id of ['storageResult','breakEven','unit','breakdown','bar','comparison'])$(id).replaceChildren()}
+}
+try{const cached=localStorage.getItem('framebudget.v1');if(cached){const p=validate(JSON.parse(cached));for(const [k,v] of Object.entries(p))if($(k))$(k).value=v}}catch{}
+$('inputs').addEventListener('input', e=>{if(e.target.id==='currency' && $('currency').value==='USD')$('fx').value='1';update()});$('alternate').addEventListener('input',update);
+$('inputs').addEventListener('reset',()=>setTimeout(update,0));
+$('export').addEventListener('click',()=>{try{const plan=validate(read());const blob=new Blob([JSON.stringify({version:1,plan,estimate:estimate(plan)},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='framebudget-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){$('error').textContent=e.message}});
+$('import').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;const obj=JSON.parse(await file.text());if(!obj || obj.version!==1 || !obj.plan)throw new Error('Unsupported or missing plan');const p=validate(obj.plan);for(const [k,v] of Object.entries(p))if($(k))$(k).value=v;update();}catch(err){$('error').textContent='Import failed: '+err.message}finally{e.target.value=''}});
+update();
+
+</script>
+</body></html>
